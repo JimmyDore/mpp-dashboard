@@ -1,10 +1,10 @@
 # Stack mppstats.jimmydore.fr — un seul conteneur nginx servant le dashboard statique.
-# Pas de ports publiés : le trafic arrive via le Caddy partagé (stack ravetycoon)
-# qui reverse-proxy vers ce conteneur sur le réseau Docker `ravetycoon_default`.
-# ATTENTION : ne pas nommer ce service `web` — Compose enregistre le nom de
-# service comme alias DNS sur le réseau partagé, et `web` est déjà l'upstream
-# du Caddy pour ravetycoon.jimmydore.fr (collision = trafic RaveTycoon servi
-# aléatoirement par mppstats).
+# Pas de ports publiés : le trafic arrive via le Caddy partagé qui reverse-proxy
+# vers mppstats-web:80 sur le réseau Docker externe `edge`
+# (vps-infra/docs/edge-migration-plan.md).
+# ATTENTION : ne pas nommer ce service `web` ni `api` — Compose enregistre le nom
+# de service comme alias DNS sur le réseau partagé (collision = trafic d'une
+# autre stack servi par mppstats). Mono-service : pas de réseau privé `default`.
 services:
   mppstats:
     build: .
@@ -12,9 +12,8 @@ services:
     container_name: mppstats-web
     restart: unless-stopped
     networks:
-      - ravetycoon_default
+      - edge
 
-# Réseau créé par la stack ravetycoon ; on s'y attache pour être joignable par le Caddy.
 networks:
-  ravetycoon_default:
+  edge:
     external: true

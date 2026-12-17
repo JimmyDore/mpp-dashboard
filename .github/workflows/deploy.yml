@@ -13,31 +13,31 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Configure SSH
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-          chmod 644 ~/.ssh/known_hosts
+      # Le runner rejoint le tailnet comme nœud éphémère tag:ci, qui n'a accès
+      # qu'au port 22 des serveurs. La clé de deploy@hetzner porte une commande
+      # forcée : le serveur va chercher lui-même ce SHA, vérifie qu'il est sur
+      # main, puis build et lance la stack (vps-infra/edge/deploy-project).
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          ping: 100.102.104.76
 
       - name: Deploy on server
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
-          ssh -i ~/.ssh/id_ed25519 root@77.42.23.215 'bash -s' <<'EOF'
           set -euo pipefail
-          REPO=https://github.com/JimmyDore/mpp-dashboard.git
-          DIR=/root/mppstats
-          if [ -d "$DIR/.git" ]; then
-            cd "$DIR"
-            git fetch --prune origin
-            git checkout -B main origin/main
-          else
-            git clone "$REPO" "$DIR"
-            cd "$DIR"
-          fi
-          docker compose up -d --build --remove-orphans
-          docker image prune -f
-          EOF
+          umask 077
+          key="$RUNNER_TEMP/deploy_key"; kh="$RUNNER_TEMP/known_hosts"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$kh"
+          ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$kh" \
+            deploy@100.102.104.76 "$GITHUB_SHA" </dev/null
 
       - name: Health check
         run: |
