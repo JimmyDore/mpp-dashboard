@@ -1,0 +1,7 @@
+# Route publique de mppstats. Installée par le déploiement (vps-infra
+# edge/deploy-project → edge-route) dans le Caddy public (stack edge), sous le
+# nom mppstats.caddy, après `caddy validate`, puis Caddy est rechargé à chaud.
+# Domaines autorisés : DOMAINS de /etc/deploy-projects/mppstats.conf.
+mppstats.jimmydore.fr {
+	reverse_proxy mppstats-web:80
+}
